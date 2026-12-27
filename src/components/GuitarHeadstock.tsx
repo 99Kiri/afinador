@@ -13,6 +13,7 @@ interface GuitarHeadstockProps {
   detectedString: GuitarStringInfo | null;
   accentColor: string;
   tunedStrings: Partial<Record<GuitarStringInfo['id'], boolean>>;
+  tunedChromaticNotes: string[];
   onSelectAuto: () => void;
   onSelectString: (guitarString: GuitarStringInfo) => void;
   onResetTuned: () => void;
@@ -41,6 +42,7 @@ export const GuitarHeadstock: React.FC<GuitarHeadstockProps> = ({
   detectedString,
   accentColor,
   tunedStrings,
+  tunedChromaticNotes,
   onSelectAuto,
   onSelectString,
   onResetTuned,
@@ -161,9 +163,16 @@ export const GuitarHeadstock: React.FC<GuitarHeadstockProps> = ({
           </Pressable>
         </View>
 
-        {tunedCount > 0 && (
+        {mode === 'manual' && tunedCount > 0 && (
           <Pressable onPress={onResetTuned} style={styles.progressPill}>
             <Text style={styles.progressText}>{tunedCount}/6 ✓</Text>
+          </Pressable>
+        )}
+        {mode === 'auto' && tunedChromaticNotes.length > 0 && (
+          <Pressable onPress={onResetTuned} style={styles.progressPill}>
+            <Text style={styles.progressText}>
+              {tunedChromaticNotes.slice(-4).join(' ✓ ')} ✓
+            </Text>
           </Pressable>
         )}
       </View>

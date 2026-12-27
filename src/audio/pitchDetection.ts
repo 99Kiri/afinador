@@ -283,13 +283,7 @@ export function analyzeGuitarTuning(
     solfege = chromatic.solfege;
     octave = chromatic.octave;
     targetFrequency = chromatic.targetFrequency;
-
-    // Highlight matching standard string on the headstock only if within ±45 cents
-    const closestString = findClosestGuitarString(detection.frequency);
-    const distFromString = Math.abs(
-      calculateCents(detection.frequency, closestString.frequency)
-    );
-    targetString = distFromString <= 45 ? closestString : null;
+    targetString = null;
   }
 
   const cents = calculateCents(detection.frequency, targetFrequency);

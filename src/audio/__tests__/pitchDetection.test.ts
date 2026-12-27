@@ -84,7 +84,8 @@ function runTests(): void {
     confidence: 0.98,
     rms: 0.09,
   });
-  assert(inTune5A.targetString?.id === '5A', 'Expected 5A hint when near A2');
+  assert(inTune5A.note === 'A' && inTune5A.octave === 2, 'Expected 2A in chromatic mode');
+  assert(inTune5A.targetString === null, 'Chromatic mode does not guess standard strings');
   assert(inTune5A.status === 'in-tune', 'Expected in-tune status at +2 cents');
 
   // 4. Manual mode keeps locked string even when frequency is closer to another string

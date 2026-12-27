@@ -34,17 +34,19 @@ export interface UseGuitarTunerResult {
   isSignalActive: boolean;
   /** Normalized live input volume (0 to 1) for visual mic sensitivity feedback */
   inputLevel: number;
-  /** Map of strings confirmed in-tune during this session */
+  /** Map of standard strings confirmed in-tune in Manual mode */
   tunedStrings: Partial<Record<GuitarStringInfo['id'], boolean>>;
+  /** List of chromatic notes (e.g. '2A', '3C', '3G#') confirmed in-tune in Chromatic mode */
+  tunedChromaticNotes: string[];
   /** Start capturing microphone audio */
   startListening: () => Promise<void>;
   /** Stop capturing microphone audio */
   stopListening: () => void;
-  /** Switch back to automatic string detection */
+  /** Switch back to automatic chromatic detection */
   selectAutoMode: () => void;
   /** Lock onto a specific guitar string (6E..1E) */
   selectManualString: (guitarString: GuitarStringInfo) => void;
-  /** Reset the session's tuned-strings badges */
+  /** Reset the session's tuned badges */
   resetTunedStrings: () => void;
 }
 
@@ -60,6 +62,7 @@ export function useGuitarTuner(): UseGuitarTunerResult {
   const [tunedStrings, setTunedStrings] = useState<
     Partial<Record<GuitarStringInfo['id'], boolean>>
   >({});
+  const [tunedChromaticNotes, setTunedChromaticNotes] = useState<string[]>([]);
 
   const lockedStringRef = useRef<GuitarStringInfo | null>(null);
   useEffect(() => {
@@ -145,6 +148,11 @@ export function useGuitarTuner(): UseGuitarTunerResult {
             setTunedStrings((prev) =>
               prev[tunedId] ? prev : { ...prev, [tunedId]: true }
             );
+          } else {
+            const chromaticTag = `${currentAnalysis.octave}${currentAnalysis.note}`;
+            setTunedChromaticNotes((prev) =>
+              prev.includes(chromaticTag) ? prev : [...prev, chromaticTag]
+            );
           }
           triggerInTuneHaptic();
         }
@@ -218,6 +226,7 @@ export function useGuitarTuner(): UseGuitarTunerResult {
 
   const resetTunedStrings = useCallback(() => {
     setTunedStrings({});
+    setTunedChromaticNotes([]);
   }, []);
 
   useEffect(() => {
@@ -236,6 +245,7 @@ export function useGuitarTuner(): UseGuitarTunerResult {
     isSignalActive,
     inputLevel,
     tunedStrings,
+    tunedChromaticNotes,
     startListening,
     stopListening,
     selectAutoMode,

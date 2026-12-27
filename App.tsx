@@ -27,6 +27,7 @@ function TunerScreen() {
     isSignalActive,
     inputLevel,
     tunedStrings,
+    tunedChromaticNotes,
     startListening,
     stopListening,
     selectAutoMode,
@@ -123,6 +124,7 @@ function TunerScreen() {
               detectedString={analysis?.targetString ?? null}
               accentColor={analysis ? accentColor : '#3B82F6'}
               tunedStrings={tunedStrings}
+              tunedChromaticNotes={tunedChromaticNotes}
               onSelectAuto={selectAutoMode}
               onSelectString={selectManualString}
               onResetTuned={resetTunedStrings}
