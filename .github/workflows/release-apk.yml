@@ -1,0 +1,118 @@
+name: Build & Release Android APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Versión del Release (ej. v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    name: Build Standalone Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Liberar espacio en disco del runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/heroku || true
+          df -h
+
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Configurar Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Configurar Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Verificar tipos, lint y tests DSP
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Generar proyecto nativo Android (Expo Prebuild)
+        env:
+          CI: '1'
+        run: npx expo prebuild --platform android --clean --no-install
+
+      - name: Asegurar keystore para firma del APK
+        run: |
+          if [ ! -f android/app/debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore android/app/debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Compilar APK Release autónomo
+        working-directory: android
+        env:
+          ORG_GRADLE_PROJECT_reactNativeArchitectures: armeabi-v7a,arm64-v8a
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Preparar archivo APK final
+        id: apk
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          APK_NAME="afinador-guitarra-${TAG}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "${APK_NAME}"
+          ls -lh "${APK_NAME}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Subir artefacto de workflow
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.apk.outputs.apk_name }}
+          path: ${{ steps.apk.outputs.apk_name }}
+
+      - name: Publicar GitHub Release con el APK descargable
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.apk.outputs.tag }}"
+          APK="${{ steps.apk.outputs.apk_name }}"
+          NOTES="## Afinador de Guitarra Acústica (${TAG})
+
+          Instalador autónomo para Android (\`.apk\`) listo para descargar e instalar directamente en el celular (no requiere Expo Go ni servidor).
+
+          ### Características
+          - **Afinación estándar de 6 cuerdas (A4 = 440 Hz):** \`6E\` (82.41 Hz), \`5A\` (110.00 Hz), \`4D\` (146.83 Hz), \`3G\` (196.00 Hz), \`2B\` (246.94 Hz), \`1E\` (329.63 Hz).
+          - **Detección YIN en tiempo real:** Optimizado para micrófonos de celular apoyados cerca o sobre la guitarra acústica.
+          - **Modo Automático y Manual:** Detecta la cuerda automáticamente o permite fijar cualquiera de las 6 clavijas.
+          - **Pantalla siempre encendida** e indicadores claros para tensar o aflojar cada cuerda."
+
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${APK}" --clobber
+          else
+            gh release create "${TAG}" "${APK}" \
+              --title "Afinador de Guitarra Acústica ${TAG}" \
+              --notes "${NOTES}"
+          fi

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import {
   Platform,
   Pressable,
@@ -13,15 +13,6 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { GuitarHeadstock } from './src/components/GuitarHeadstock';
 import { getAccentColor, TunerGauge } from './src/components/TunerGauge';
 import { useGuitarTuner } from './src/hooks/useGuitarTuner';
-
-const DEMO_TONES = [
-  { label: '6E Baja', freq: 81.35 }, // ~ -22 cents
-  { label: '6E Afinada', freq: 82.41 }, // 0 cents
-  { label: '5A Alta', freq: 111.15 }, // ~ +18 cents
-  { label: '4D Afinada', freq: 146.83 }, // 0 cents
-  { label: '3G Baja', freq: 194.2 }, // ~ -16 cents
-  { label: '1E Afinada', freq: 329.63 }, // 0 cents
-];
 
 function TunerScreen() {
   // Prevent the phone screen from turning off when resting next to or on the guitar
@@ -41,10 +32,7 @@ function TunerScreen() {
     selectAutoMode,
     selectManualString,
     resetTunedStrings,
-    simulatePluck,
   } = useGuitarTuner();
-
-  const [showSimulator, setShowSimulator] = useState(false);
 
   // On native mobile (Android / iOS), automatically prompt/start microphone on launch
   useEffect(() => {
@@ -139,37 +127,6 @@ function TunerScreen() {
               onSelectString={selectManualString}
               onResetTuned={resetTunedStrings}
             />
-          </View>
-
-          {/* Collapsible Acoustic String Simulator (handy for testing without mic) */}
-          <View style={styles.simulatorContainer}>
-            <Pressable
-              onPress={() => setShowSimulator((prev) => !prev)}
-              style={styles.simulatorToggle}
-            >
-              <Text style={styles.simulatorToggleText}>
-                {showSimulator
-                  ? '▾ Ocultar simulador de prueba'
-                  : '▸ Probar afinador con cuerdas simuladas'}
-              </Text>
-            </Pressable>
-
-            {showSimulator && (
-              <View style={styles.simulatorChips}>
-                {DEMO_TONES.map((tone) => (
-                  <Pressable
-                    key={tone.label}
-                    onPress={() => simulatePluck(tone.freq)}
-                    style={({ pressed }) => [
-                      styles.simChip,
-                      pressed && styles.simChipPressed,
-                    ]}
-                  >
-                    <Text style={styles.simChipText}>{tone.label}</Text>
-                  </Pressable>
-                ))}
-              </View>
-            )}
           </View>
         </View>
       </ScrollView>
@@ -277,42 +234,6 @@ const styles = StyleSheet.create({
   },
   headstockSection: {
     marginTop: 12,
-  },
-  simulatorContainer: {
-    marginTop: 12,
-    paddingBottom: 8,
-    alignItems: 'center',
-  },
-  simulatorToggle: {
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-  },
-  simulatorToggleText: {
-    color: '#64748B',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  simulatorChips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: 8,
-    marginTop: 6,
-  },
-  simChip: {
-    backgroundColor: '#161F30',
-    borderWidth: 1,
-    borderColor: '#334155',
-    borderRadius: 999,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-  },
-  simChipPressed: {
-    backgroundColor: '#1E293B',
-  },
-  simChipText: {
-    color: '#CBD5E1',
-    fontSize: 11,
-    fontWeight: '700',
+    paddingBottom: 12,
   },
 });

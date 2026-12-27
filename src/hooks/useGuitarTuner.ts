@@ -46,8 +46,6 @@ export interface UseGuitarTunerResult {
   selectManualString: (guitarString: GuitarStringInfo) => void;
   /** Reset the session's tuned-strings badges */
   resetTunedStrings: () => void;
-  /** Inject a synthetic guitar pluck (useful for testing/demo without mic) */
-  simulatePluck: (frequencyHz: number) => void;
 }
 
 const HOLD_DURATION_MS = 2400;
@@ -71,7 +69,6 @@ export function useGuitarTuner(): UseGuitarTunerResult {
   const slidingWindowRef = useRef(new PcmSlidingWindow(4096, 1536));
   const stabilizerRef = useRef(new PitchStabilizer(0.38));
   const holdTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const simIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const consecutiveInTuneRef = useRef<{
     stringId: GuitarStringInfo['id'] | null;
@@ -218,54 +215,9 @@ export function useGuitarTuner(): UseGuitarTunerResult {
     setTunedStrings({});
   }, []);
 
-  /**
-   * Generates a realistic acoustic guitar waveform (fundamental + strong 2nd/3rd/4th harmonics
-   * with natural exponential decay) and feeds it through the exact same YIN DSP pipeline.
-   */
-  const simulatePluck = useCallback(
-    (frequencyHz: number) => {
-      if (simIntervalRef.current) {
-        clearInterval(simIntervalRef.current);
-        simIntervalRef.current = null;
-      }
-      const sampleRate = 44100;
-      const windowSize = 4096;
-      let frame = 0;
-      const totalFrames = 14;
-
-      const emitFrame = () => {
-        const envelope = Math.exp(-frame * 0.14) * 0.12;
-        const buf = new Float32Array(windowSize);
-        const phaseOffset = frame * windowSize;
-        for (let i = 0; i < windowSize; i++) {
-          const t = (phaseOffset + i) / sampleRate;
-          // Acoustic guitar harmonic profile: weaker low fundamental + rich overtones
-          const fundamental = 0.55 * Math.sin(2 * Math.PI * frequencyHz * t);
-          const harmonic2 = 0.85 * Math.sin(2 * Math.PI * frequencyHz * 2 * t);
-          const harmonic3 = 0.45 * Math.sin(2 * Math.PI * frequencyHz * 3 * t);
-          const harmonic4 = 0.2 * Math.sin(2 * Math.PI * frequencyHz * 4 * t);
-          buf[i] = envelope * (fundamental + harmonic2 + harmonic3 + harmonic4);
-        }
-        processWindow(buf, sampleRate);
-        frame += 1;
-        if (frame >= totalFrames && simIntervalRef.current) {
-          clearInterval(simIntervalRef.current);
-          simIntervalRef.current = null;
-        }
-      };
-
-      emitFrame();
-      simIntervalRef.current = setInterval(emitFrame, 65);
-    },
-    [processWindow]
-  );
-
   useEffect(() => {
     return () => {
       clearHoldTimer();
-      if (simIntervalRef.current) {
-        clearInterval(simIntervalRef.current);
-      }
     };
   }, [clearHoldTimer]);
 
@@ -284,7 +236,6 @@ export function useGuitarTuner(): UseGuitarTunerResult {
     selectAutoMode,
     selectManualString,
     resetTunedStrings,
-    simulatePluck,
   };
 }
 
