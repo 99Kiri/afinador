@@ -12,7 +12,12 @@ import { useKeepAwake } from 'expo-keep-awake';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { GuitarHeadstock } from './src/components/GuitarHeadstock';
 import { getAccentColor, TunerGauge } from './src/components/TunerGauge';
-import { useGuitarTuner } from './src/hooks/useGuitarTuner';
+import {
+  DEFAULT_A4_HZ,
+  MAX_A4_HZ,
+  MIN_A4_HZ,
+  useGuitarTuner,
+} from './src/hooks/useGuitarTuner';
 
 function TunerScreen() {
   // Prevent the phone screen from turning off when resting next to or on the guitar
@@ -23,16 +28,16 @@ function TunerScreen() {
     error,
     mode,
     lockedString,
+    a4Hz,
     analysis,
     isSignalActive,
     inputLevel,
-    tunedStrings,
-    tunedChromaticNotes,
     startListening,
     stopListening,
     selectAutoMode,
     selectManualString,
-    resetTunedStrings,
+    adjustA4Hz,
+    resetA4Hz,
   } = useGuitarTuner();
 
   // On native mobile (Android / iOS), automatically prompt/start microphone on launch
@@ -56,7 +61,9 @@ function TunerScreen() {
           <View style={styles.header}>
             <View>
               <Text style={styles.appTitle}>Afinador Acústico</Text>
-              <Text style={styles.appSubtitle}>Estándar 6 cuerdas • A4 = 440 Hz</Text>
+              <Text style={styles.appSubtitle}>
+                {mode === 'auto' ? 'Cromático' : 'Manual 6 cuerdas'} • A4 = {a4Hz} Hz
+              </Text>
             </View>
 
             <Pressable
@@ -108,28 +115,110 @@ function TunerScreen() {
             </View>
           )}
 
+          {/* Mode Switch (Automático Cromático vs Manual) + A4 Hz Calibration */}
+          <View style={styles.controlsCard}>
+            <View style={styles.modeSwitchGroup}>
+              <Pressable
+                onPress={selectAutoMode}
+                style={[
+                  styles.modePill,
+                  mode === 'auto' && styles.modePillActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.modePillText,
+                    mode === 'auto' && styles.modePillTextActive,
+                  ]}
+                >
+                  AUTOMÁTICO
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  if (mode === 'auto') {
+                    selectManualString();
+                  }
+                }}
+                style={[
+                  styles.modePill,
+                  mode === 'manual' && styles.modePillManualActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.modePillText,
+                    mode === 'manual' && styles.modePillTextActive,
+                  ]}
+                >
+                  MANUAL {lockedString ? `(${lockedString.id})` : ''}
+                </Text>
+              </Pressable>
+            </View>
+
+            <View style={styles.hzControlGroup}>
+              <Pressable
+                onPress={() => adjustA4Hz(-1)}
+                disabled={a4Hz <= MIN_A4_HZ}
+                accessibilityRole="button"
+                accessibilityLabel="Bajar calibración Hz"
+                style={({ pressed }) => [
+                  styles.hzButton,
+                  a4Hz <= MIN_A4_HZ && styles.hzButtonDisabled,
+                  pressed && { opacity: 0.75 },
+                ]}
+              >
+                <Text style={styles.hzButtonText}>−</Text>
+              </Pressable>
+
+              <Pressable
+                onPress={resetA4Hz}
+                accessibilityRole="button"
+                accessibilityLabel="Restablecer calibración a 440 Hz"
+                style={styles.hzReadout}
+              >
+                <Text style={styles.hzValue}>{a4Hz} Hz</Text>
+                {a4Hz !== DEFAULT_A4_HZ && (
+                  <Text style={styles.hzResetHint}>440</Text>
+                )}
+              </Pressable>
+
+              <Pressable
+                onPress={() => adjustA4Hz(1)}
+                disabled={a4Hz >= MAX_A4_HZ}
+                accessibilityRole="button"
+                accessibilityLabel="Subir calibración Hz"
+                style={({ pressed }) => [
+                  styles.hzButton,
+                  a4Hz >= MAX_A4_HZ && styles.hzButtonDisabled,
+                  pressed && { opacity: 0.75 },
+                ]}
+              >
+                <Text style={styles.hzButtonText}>+</Text>
+              </Pressable>
+            </View>
+          </View>
+
           {/* Main Semicircular Tuner Gauge & Note Readout */}
           <TunerGauge
             analysis={analysis}
             isSignalActive={isSignalActive}
             isListening={isListening}
             lockedString={lockedString}
+            a4Hz={a4Hz}
           />
 
-          {/* Interactive 3+3 Headstock & Auto/Manual String Selector */}
-          <View style={styles.headstockSection}>
-            <GuitarHeadstock
-              mode={mode}
-              lockedString={lockedString}
-              detectedString={analysis?.targetString ?? null}
-              accentColor={analysis ? accentColor : '#3B82F6'}
-              tunedStrings={tunedStrings}
-              tunedChromaticNotes={tunedChromaticNotes}
-              onSelectAuto={selectAutoMode}
-              onSelectString={selectManualString}
-              onResetTuned={resetTunedStrings}
-            />
-          </View>
+          {/* Interactive 3+3 Headstock shown ONLY in Manual mode */}
+          {mode === 'manual' && (
+            <View style={styles.headstockSection}>
+              <GuitarHeadstock
+                lockedString={lockedString}
+                accentColor={analysis ? accentColor : '#3B82F6'}
+                a4Hz={a4Hz}
+                onSelectString={selectManualString}
+              />
+            </View>
+          )}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -233,6 +322,87 @@ const styles = StyleSheet.create({
     color: '#FDA4AF',
     fontSize: 12,
     fontWeight: '600',
+  },
+  controlsCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#111827',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#1E293B',
+    padding: 6,
+    marginBottom: 10,
+    gap: 8,
+  },
+  modeSwitchGroup: {
+    flexDirection: 'row',
+    backgroundColor: '#090D16',
+    borderRadius: 10,
+    padding: 3,
+    borderWidth: 1,
+    borderColor: '#1E293B',
+  },
+  modePill: {
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+  },
+  modePillActive: {
+    backgroundColor: '#10B981',
+  },
+  modePillManualActive: {
+    backgroundColor: '#3B82F6',
+  },
+  modePillText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#94A3B8',
+    letterSpacing: 0.4,
+  },
+  modePillTextActive: {
+    color: '#090D16',
+  },
+  hzControlGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#090D16',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#1E293B',
+    padding: 2,
+  },
+  hzButton: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: '#1E293B',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  hzButtonDisabled: {
+    opacity: 0.35,
+  },
+  hzButtonText: {
+    color: '#F8FAFC',
+    fontSize: 16,
+    fontWeight: '800',
+    lineHeight: 18,
+  },
+  hzReadout: {
+    paddingHorizontal: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  hzValue: {
+    color: '#E2E8F0',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  hzResetHint: {
+    color: '#3B82F6',
+    fontSize: 9,
+    fontWeight: '700',
   },
   headstockSection: {
     marginTop: 12,

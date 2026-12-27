@@ -102,7 +102,28 @@ function runTests(): void {
   assert(manualAnalysis.status === 'sharp', 'Expected sharp status when 6E is at 105 Hz');
   assert(manualAnalysis.cents > 400, 'Expected > +400 cents');
 
-  // 5. PcmSlidingWindow & PitchStabilizer
+  // 5. Configurable A4 reference pitch (e.g. 432 Hz)
+  const a2At432 = 108.0; // 432 / 4 = 108 Hz
+  const chromatic432 = analyzeGuitarTuning(
+    { frequency: a2At432, confidence: 0.98, rms: 0.08 },
+    null,
+    432
+  );
+  assert(
+    chromatic432.note === 'A' && chromatic432.octave === 2 && chromatic432.status === 'in-tune',
+    'Expected 108 Hz to be in-tune 2A when A4 = 432 Hz'
+  );
+  const manual5A432 = analyzeGuitarTuning(
+    { frequency: a2At432, confidence: 0.98, rms: 0.08 },
+    STANDARD_GUITAR_STRINGS[1],
+    432
+  );
+  assert(
+    manual5A432.status === 'in-tune' && Math.abs(manual5A432.targetFrequency - 108.0) < 0.01,
+    'Expected manual 5A target to scale to 108 Hz when A4 = 432 Hz'
+  );
+
+  // 6. PcmSlidingWindow & PitchStabilizer
   const win = new PcmSlidingWindow(1024, 512);
   let windowsEmitted = 0;
   const getCount = (): number => windowsEmitted;

@@ -254,14 +254,16 @@ export function getChromaticNote(frequency: number, a4: number = 440): {
 /**
  * Converts a detected pitch into a complete tuning analysis:
  * - Automatic ('chromatic') mode: behaves like a chromatic tuner (Seiko SAT800),
- *   evaluating cents against the nearest chromatic note (A4 = 440 Hz).
- * - Manual ('manual') mode: evaluates cents against the user's locked guitar string.
+ *   evaluating cents against the nearest chromatic note at the given A4 reference.
+ * - Manual ('manual') mode: evaluates cents against the user's locked guitar string
+ *   scaled to the given A4 reference.
  */
 export function analyzeGuitarTuning(
   detection: PitchDetectionResult,
-  lockedString: GuitarStringInfo | null = null
+  lockedString: GuitarStringInfo | null = null,
+  a4Hz: number = 440
 ): TuningAnalysis {
-  const chromatic = getChromaticNote(detection.frequency);
+  const chromatic = getChromaticNote(detection.frequency, a4Hz);
 
   let note: string;
   let solfege: string;
@@ -275,7 +277,7 @@ export function analyzeGuitarTuning(
     note = lockedString.note;
     solfege = lockedString.solfege;
     octave = lockedString.octave;
-    targetFrequency = lockedString.frequency;
+    targetFrequency = lockedString.frequency * (a4Hz / 440);
     targetString = lockedString;
   } else {
     mode = 'chromatic';

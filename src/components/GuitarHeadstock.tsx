@@ -5,18 +5,12 @@ import {
   GuitarStringInfo,
   STANDARD_GUITAR_STRINGS,
 } from '../constants/guitarStrings';
-import { TunerMode } from '../hooks/useGuitarTuner';
 
 interface GuitarHeadstockProps {
-  mode: TunerMode;
   lockedString: GuitarStringInfo | null;
-  detectedString: GuitarStringInfo | null;
   accentColor: string;
-  tunedStrings: Partial<Record<GuitarStringInfo['id'], boolean>>;
-  tunedChromaticNotes: string[];
-  onSelectAuto: () => void;
+  a4Hz: number;
   onSelectString: (guitarString: GuitarStringInfo) => void;
-  onResetTuned: () => void;
 }
 
 /**
@@ -37,45 +31,27 @@ const RIGHT_PEGS: GuitarStringInfo[] = [
 ];
 
 export const GuitarHeadstock: React.FC<GuitarHeadstockProps> = ({
-  mode,
   lockedString,
-  detectedString,
   accentColor,
-  tunedStrings,
-  tunedChromaticNotes,
-  onSelectAuto,
+  a4Hz,
   onSelectString,
-  onResetTuned,
 }) => {
-  const activeStringId =
-    mode === 'manual' ? lockedString?.id : detectedString?.id;
-
-  const tunedCount = Object.values(tunedStrings).filter(Boolean).length;
-
-  const handlePegPress = (str: GuitarStringInfo) => {
-    if (mode === 'manual' && lockedString?.id === str.id) {
-      // Tapping already-locked string returns to AUTO
-      onSelectAuto();
-    } else {
-      onSelectString(str);
-    }
-  };
+  const activeStringId = lockedString?.id ?? null;
 
   const renderPegButton = (str: GuitarStringInfo, align: 'left' | 'right') => {
-    const isActive = activeStringId === str.id;
-    const isLocked = mode === 'manual' && lockedString?.id === str.id;
-    const isTuned = Boolean(tunedStrings[str.id]);
+    const isLocked = activeStringId === str.id;
+    const scaledFreq = str.frequency * (a4Hz / 440);
 
     return (
       <Pressable
         key={str.id}
-        onPress={() => handlePegPress(str)}
+        onPress={() => onSelectString(str)}
         accessibilityRole="button"
         accessibilityLabel={`Cuerda ${str.id} ${str.solfege}`}
         style={({ pressed }) => [
           styles.pegButton,
           align === 'left' ? styles.pegLeft : styles.pegRight,
-          isActive && {
+          isLocked && {
             borderColor: accentColor,
             backgroundColor: `${accentColor}22`,
           },
@@ -83,26 +59,17 @@ export const GuitarHeadstock: React.FC<GuitarHeadstockProps> = ({
         ]}
       >
         <View style={styles.pegTopRow}>
-          <Text
-            style={[
-              styles.pegId,
-              isActive && { color: '#FFFFFF' },
-            ]}
-          >
+          <Text style={[styles.pegId, isLocked && { color: '#FFFFFF' }]}>
             {str.id}
           </Text>
-          {isLocked ? (
+          {isLocked && (
             <View style={[styles.statusDot, { backgroundColor: accentColor }]}>
               <Text style={styles.lockBadgeText}>FIJA</Text>
             </View>
-          ) : isTuned ? (
-            <View style={styles.tunedBadge}>
-              <Text style={styles.tunedCheck}>✓</Text>
-            </View>
-          ) : null}
+          )}
         </View>
         <Text style={styles.pegSolfege}>
-          {str.solfege} • {Math.round(str.frequency)} Hz
+          {str.solfege} • {scaledFreq.toFixed(1)} Hz
         </Text>
       </Pressable>
     );
@@ -122,65 +89,8 @@ export const GuitarHeadstock: React.FC<GuitarHeadstockProps> = ({
 
   return (
     <View style={styles.container}>
-      {/* Auto / Manual Mode Selector Header */}
-      <View style={styles.modeHeader}>
-        <View style={styles.modeSwitchGroup}>
-          <Pressable
-            onPress={onSelectAuto}
-            style={[
-              styles.modePill,
-              mode === 'auto' && styles.modePillActive,
-            ]}
-          >
-            <Text
-              style={[
-                styles.modePillText,
-                mode === 'auto' && styles.modePillTextActive,
-              ]}
-            >
-              CROMÁTICO
-            </Text>
-          </Pressable>
-          <Pressable
-            onPress={() => {
-              if (mode === 'auto') {
-                onSelectString(detectedString ?? STANDARD_GUITAR_STRINGS[0]);
-              }
-            }}
-            style={[
-              styles.modePill,
-              mode === 'manual' && styles.modePillManualActive,
-            ]}
-          >
-            <Text
-              style={[
-                styles.modePillText,
-                mode === 'manual' && styles.modePillTextActive,
-              ]}
-            >
-              MANUAL {lockedString ? `(${lockedString.id})` : ''}
-            </Text>
-          </Pressable>
-        </View>
-
-        {mode === 'manual' && tunedCount > 0 && (
-          <Pressable onPress={onResetTuned} style={styles.progressPill}>
-            <Text style={styles.progressText}>{tunedCount}/6 ✓</Text>
-          </Pressable>
-        )}
-        {mode === 'auto' && tunedChromaticNotes.length > 0 && (
-          <Pressable onPress={onResetTuned} style={styles.progressPill}>
-            <Text style={styles.progressText}>
-              {tunedChromaticNotes.slice(-4).join(' ✓ ')} ✓
-            </Text>
-          </Pressable>
-        )}
-      </View>
-
       <Text style={styles.helperCaption}>
-        {mode === 'auto'
-          ? 'Modo cromático automático (cualquier nota), o tocá una clavija para fijarla:'
-          : `Cuerda ${lockedString?.id} fijada. Tocá otra clavija o "CROMÁTICO" para liberar:`}
+        Modo Manual • Elegí la cuerda objetivo ({lockedString?.id ?? '6E'} seleccionada):
       </Text>
 
       {/* 3+3 Acoustic Guitar Headstock Diagram + Peg Buttons */}
@@ -213,18 +123,14 @@ export const GuitarHeadstock: React.FC<GuitarHeadstockProps> = ({
               const nutX = stringX[idx];
               const post = pegPostCoords[str.id];
               const isStrActive = activeStringId === str.id;
-              const isStrTuned = Boolean(tunedStrings[str.id]);
               const strokeColor = isStrActive
                 ? accentColor
-                : isStrTuned
-                  ? '#10B981'
-                  : idx < 3
-                    ? '#D97706' // Bronze wound bass strings (6E, 5A, 4D)
-                    : '#94A3B8'; // Steel treble strings (3G, 2B, 1E)
+                : idx < 3
+                  ? '#D97706' // Bronze wound bass strings (6E, 5A, 4D)
+                  : '#94A3B8'; // Steel treble strings (3G, 2B, 1E)
 
               return (
                 <React.Fragment key={str.id}>
-                  {/* Post cap */}
                   <Circle
                     cx={post.x}
                     cy={post.y}
@@ -233,7 +139,6 @@ export const GuitarHeadstock: React.FC<GuitarHeadstockProps> = ({
                     stroke={strokeColor}
                     strokeWidth={2}
                   />
-                  {/* String from peg post to nut */}
                   <Line
                     x1={post.x}
                     y1={post.y}
@@ -243,7 +148,6 @@ export const GuitarHeadstock: React.FC<GuitarHeadstockProps> = ({
                     strokeWidth={isStrActive ? str.thickness + 0.8 : str.thickness * 0.75}
                     strokeOpacity={isStrActive ? 1 : 0.8}
                   />
-                  {/* String below nut onto fretboard */}
                   <Line
                     x1={nutX}
                     y1={145}
@@ -276,57 +180,12 @@ const styles = StyleSheet.create({
     borderColor: '#1E293B',
     padding: 12,
   },
-  modeHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 6,
-  },
-  modeSwitchGroup: {
-    flexDirection: 'row',
-    backgroundColor: '#090D16',
-    borderRadius: 10,
-    padding: 3,
-    borderWidth: 1,
-    borderColor: '#1E293B',
-  },
-  modePill: {
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-  },
-  modePillActive: {
-    backgroundColor: '#10B981',
-  },
-  modePillManualActive: {
-    backgroundColor: '#3B82F6',
-  },
-  modePillText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#94A3B8',
-    letterSpacing: 0.5,
-  },
-  modePillTextActive: {
-    color: '#090D16',
-  },
-  progressPill: {
-    backgroundColor: '#064E3B',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: '#10B981',
-  },
-  progressText: {
-    color: '#34D399',
-    fontSize: 11,
-    fontWeight: '800',
-  },
   helperCaption: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#94A3B8',
+    fontWeight: '600',
     marginBottom: 10,
+    textAlign: 'center',
   },
   headstockRow: {
     flexDirection: 'row',
@@ -384,18 +243,5 @@ const styles = StyleSheet.create({
     fontSize: 8,
     fontWeight: '900',
     color: '#090D16',
-  },
-  tunedBadge: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: '#065F46',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tunedCheck: {
-    color: '#34D399',
-    fontSize: 10,
-    fontWeight: '900',
   },
 });

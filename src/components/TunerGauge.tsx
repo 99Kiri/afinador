@@ -13,6 +13,7 @@ interface TunerGaugeProps {
   isSignalActive: boolean;
   isListening: boolean;
   lockedString: GuitarStringInfo | null;
+  a4Hz: number;
 }
 
 const GAUGE_WIDTH = 330;
@@ -62,6 +63,7 @@ export const TunerGauge: React.FC<TunerGaugeProps> = ({
   isSignalActive,
   isListening,
   lockedString,
+  a4Hz,
 }) => {
   const animatedCentsRef = useRef(new Animated.Value(0));
   const [displayNeedleCents, setDisplayNeedleCents] = useState(0);
@@ -94,7 +96,8 @@ export const TunerGauge: React.FC<TunerGaugeProps> = ({
   const displayOctave = analysis?.octave ?? lockedString?.octave ?? null;
   const displaySolfege = analysis?.solfege ?? lockedString?.solfege ?? '';
   const displayTargetHz =
-    analysis?.targetFrequency ?? lockedString?.frequency ?? null;
+    analysis?.targetFrequency ??
+    (lockedString ? lockedString.frequency * (a4Hz / 440) : null);
 
   const needleAngle = hasReading ? centsToAngleDeg(displayNeedleCents) : 0;
   const needleTip = polarToCartesian(CX, CY, RADIUS - 14, needleAngle);
@@ -115,8 +118,8 @@ export const TunerGauge: React.FC<TunerGaugeProps> = ({
       ? `Tocá la cuerda ${lockedString.id} (${lockedString.solfege})`
       : 'Cromático listo • Tocá una cuerda';
     guidanceSubtext = lockedString
-      ? `Objetivo fijado: ${lockedString.frequency.toFixed(2)} Hz`
-      : 'Detecta la nota exacta que suena (A4 = 440 Hz)';
+      ? `Objetivo fijado: ${(lockedString.frequency * (a4Hz / 440)).toFixed(2)} Hz`
+      : `Detecta la nota exacta que suena (A4 = ${a4Hz} Hz)`;
   } else if (analysis) {
     const absCents = Math.abs(analysis.cents);
     const noteTag = `${analysis.octave}${analysis.note}`;
