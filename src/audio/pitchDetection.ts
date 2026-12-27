@@ -19,13 +19,23 @@ export type TuningStatus = 'flat' | 'sharp' | 'in-tune';
 export interface TuningAnalysis {
   /** Raw detected frequency in Hz */
   frequency: number;
-  /** Target guitar string (either auto-detected closest string or manually locked string) */
-  targetString: GuitarStringInfo;
-  /** Difference in cents relative to targetString.frequency (negative = flat/baja, positive = sharp/alta) */
+  /** 'chromatic' in Automatic mode (like Seiko SAT800), 'manual' when locked to a specific string */
+  mode: 'chromatic' | 'manual';
+  /** Target note letter (e.g. 'G#', 'A', 'E') */
+  note: string;
+  /** Spanish solfege of target note (e.g. 'Sol#', 'La', 'Mi') */
+  solfege: string;
+  /** Scientific octave of target note (e.g. 2, 3, 4) */
+  octave: number;
+  /** Ideal frequency in Hz of the target note or locked string */
+  targetFrequency: number;
+  /** Locked guitar string in manual mode, or matching standard guitar string if within 40 cents */
+  targetString: GuitarStringInfo | null;
+  /** Difference in cents relative to targetFrequency (negative = flat/baja, positive = sharp/alta) */
   cents: number;
   /** Clamped cents in [-50, 50] for the visual gauge needle */
   clampedCents: number;
-  /** Nearest chromatic note currently sounding (helpful when string is far from target) */
+  /** Nearest chromatic note currently sounding */
   chromaticNote: string;
   /** Spanish solfege of nearest chromatic note */
   chromaticSolfege: string;
@@ -217,39 +227,73 @@ export function findClosestGuitarString(
 }
 
 /**
- * Identifies the nearest chromatic note (A4 = 440 Hz) for any frequency.
+ * Identifies the nearest chromatic note (A4 = 440 Hz) and its exact equal-temperament frequency.
  */
 export function getChromaticNote(frequency: number, a4: number = 440): {
   note: string;
   solfege: string;
   octave: number;
   midi: number;
+  targetFrequency: number;
 } {
   const midiExact = 69 + 12 * Math.log2(frequency / a4);
   const midi = Math.round(midiExact);
   const noteIndex = ((midi % 12) + 12) % 12;
   const octave = Math.floor(midi / 12) - 1;
   const entry = CHROMATIC_NOTES[noteIndex];
+  const targetFrequency = a4 * Math.pow(2, (midi - 69) / 12);
   return {
     note: entry.note,
     solfege: entry.solfege,
     octave,
     midi,
+    targetFrequency,
   };
 }
 
 /**
- * Converts a detected pitch into a complete guitar tuning analysis
- * for either Automatic string detection or Manual locked string mode.
+ * Converts a detected pitch into a complete tuning analysis:
+ * - Automatic ('chromatic') mode: behaves like a chromatic tuner (Seiko SAT800),
+ *   evaluating cents against the nearest chromatic note (A4 = 440 Hz).
+ * - Manual ('manual') mode: evaluates cents against the user's locked guitar string.
  */
 export function analyzeGuitarTuning(
   detection: PitchDetectionResult,
   lockedString: GuitarStringInfo | null = null
 ): TuningAnalysis {
-  const targetString = lockedString ?? findClosestGuitarString(detection.frequency);
-  const cents = calculateCents(detection.frequency, targetString.frequency);
-  const clampedCents = Math.max(-50, Math.min(50, cents));
   const chromatic = getChromaticNote(detection.frequency);
+
+  let note: string;
+  let solfege: string;
+  let octave: number;
+  let targetFrequency: number;
+  let targetString: GuitarStringInfo | null;
+  let mode: 'chromatic' | 'manual';
+
+  if (lockedString) {
+    mode = 'manual';
+    note = lockedString.note;
+    solfege = lockedString.solfege;
+    octave = lockedString.octave;
+    targetFrequency = lockedString.frequency;
+    targetString = lockedString;
+  } else {
+    mode = 'chromatic';
+    note = chromatic.note;
+    solfege = chromatic.solfege;
+    octave = chromatic.octave;
+    targetFrequency = chromatic.targetFrequency;
+
+    // Highlight matching standard string on the headstock only if within ±45 cents
+    const closestString = findClosestGuitarString(detection.frequency);
+    const distFromString = Math.abs(
+      calculateCents(detection.frequency, closestString.frequency)
+    );
+    targetString = distFromString <= 45 ? closestString : null;
+  }
+
+  const cents = calculateCents(detection.frequency, targetFrequency);
+  const clampedCents = Math.max(-50, Math.min(50, cents));
 
   let status: TuningStatus = 'in-tune';
   if (cents < -IN_TUNE_THRESHOLD_CENTS) {
@@ -260,6 +304,11 @@ export function analyzeGuitarTuning(
 
   return {
     frequency: detection.frequency,
+    mode,
+    note,
+    solfege,
+    octave,
+    targetFrequency,
     targetString,
     cents,
     clampedCents,

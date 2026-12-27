@@ -71,7 +71,7 @@ export function useGuitarTuner(): UseGuitarTunerResult {
   const holdTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const consecutiveInTuneRef = useRef<{
-    stringId: GuitarStringInfo['id'] | null;
+    stringId: string | null;
     count: number;
     notified: boolean;
   }>({ stringId: null, count: 0, notified: false });
@@ -126,21 +126,26 @@ export function useGuitarTuner(): UseGuitarTunerResult {
 
       // Track consecutive in-tune frames to confirm stable tuning & fire subtle haptic
       const tracker = consecutiveInTuneRef.current;
+      const noteKey =
+        currentAnalysis.targetString?.id ??
+        `${currentAnalysis.octave}${currentAnalysis.note}`;
       if (currentAnalysis.status === 'in-tune') {
-        if (tracker.stringId === currentAnalysis.targetString.id) {
+        if (tracker.stringId === noteKey) {
           tracker.count += 1;
         } else {
-          tracker.stringId = currentAnalysis.targetString.id;
+          tracker.stringId = noteKey;
           tracker.count = 1;
           tracker.notified = false;
         }
 
         if (tracker.count >= IN_TUNE_LOCK_FRAMES && !tracker.notified) {
           tracker.notified = true;
-          const tunedId = currentAnalysis.targetString.id;
-          setTunedStrings((prev) =>
-            prev[tunedId] ? prev : { ...prev, [tunedId]: true }
-          );
+          if (currentAnalysis.targetString) {
+            const tunedId = currentAnalysis.targetString.id;
+            setTunedStrings((prev) =>
+              prev[tunedId] ? prev : { ...prev, [tunedId]: true }
+            );
+          }
           triggerInTuneHaptic();
         }
       } else {

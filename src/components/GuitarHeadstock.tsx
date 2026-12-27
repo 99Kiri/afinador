@@ -136,7 +136,7 @@ export const GuitarHeadstock: React.FC<GuitarHeadstockProps> = ({
                 mode === 'auto' && styles.modePillTextActive,
               ]}
             >
-              AUTOMÁTICO
+              CROMÁTICO
             </Text>
           </Pressable>
           <Pressable
@@ -170,8 +170,8 @@ export const GuitarHeadstock: React.FC<GuitarHeadstockProps> = ({
 
       <Text style={styles.helperCaption}>
         {mode === 'auto'
-          ? 'Detecta la cuerda automáticamente, o tocá una clavija para fijarla:'
-          : `Cuerda ${lockedString?.id} fijada. Tocá otra clavija o "AUTOMÁTICO" para liberar:`}
+          ? 'Modo cromático automático (cualquier nota), o tocá una clavija para fijarla:'
+          : `Cuerda ${lockedString?.id} fijada. Tocá otra clavija o "CROMÁTICO" para liberar:`}
       </Text>
 
       {/* 3+3 Acoustic Guitar Headstock Diagram + Peg Buttons */}

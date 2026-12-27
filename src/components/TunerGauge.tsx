@@ -90,6 +90,12 @@ export const TunerGauge: React.FC<TunerGaugeProps> = ({
   const accentColor = getAccentColor(analysis, hasReading);
   const activeString = analysis?.targetString ?? lockedString;
 
+  const displayNote = analysis?.note ?? lockedString?.note ?? null;
+  const displayOctave = analysis?.octave ?? lockedString?.octave ?? null;
+  const displaySolfege = analysis?.solfege ?? lockedString?.solfege ?? '';
+  const displayTargetHz =
+    analysis?.targetFrequency ?? lockedString?.frequency ?? null;
+
   const needleAngle = hasReading ? centsToAngleDeg(displayNeedleCents) : 0;
   const needleTip = polarToCartesian(CX, CY, RADIUS - 14, needleAngle);
   const needleBaseLeft = polarToCartesian(CX, CY, 7, needleAngle - 90);
@@ -107,25 +113,36 @@ export const TunerGauge: React.FC<TunerGaugeProps> = ({
   if (isListening && !hasReading) {
     guidanceText = lockedString
       ? `Tocá la cuerda ${lockedString.id} (${lockedString.solfege})`
-      : 'Escuchando... Tocá una cuerda';
-    guidanceSubtext = `Objetivo: ${lockedString ? `${lockedString.frequency.toFixed(2)} Hz` : 'Afinación estándar (6E a 1E)'}`;
+      : 'Cromático listo • Tocá una cuerda';
+    guidanceSubtext = lockedString
+      ? `Objetivo fijado: ${lockedString.frequency.toFixed(2)} Hz`
+      : 'Detecta la nota exacta que suena (A4 = 440 Hz)';
   } else if (analysis) {
     const absCents = Math.abs(analysis.cents);
+    const noteTag = `${analysis.octave}${analysis.note}`;
+    const isManual = analysis.mode === 'manual' && analysis.targetString;
+
     if (absCents <= IN_TUNE_THRESHOLD_CENTS) {
-      guidanceText = '✓ ¡CUERDA AFINADA!';
-      guidanceSubtext = `Perfecta en ${analysis.targetString.id} (${analysis.targetString.solfege})`;
+      guidanceText = isManual ? '✓ ¡CUERDA AFINADA!' : `✓ ¡${noteTag} AFINADA!`;
+      guidanceSubtext = isManual
+        ? `Perfecta en ${analysis.targetString!.id} (${analysis.solfege})`
+        : `Exacta en ${noteTag} (${analysis.solfege}) • ${analysis.targetFrequency.toFixed(1)} Hz`;
     } else if (analysis.cents < 0) {
       guidanceText =
         absCents <= CLOSE_TUNE_THRESHOLD_CENTS
           ? '↑ TENSAR UN POCO'
-          : '↑ TENSAR CUERDA (Baja)';
-      guidanceSubtext = `Sonando ${analysis.chromaticNote}${analysis.chromaticOctave} (${analysis.chromaticSolfege}) • Subí hacia ${analysis.targetString.id}`;
+          : '↑ TENSAR / SUBIR (Baja)';
+      guidanceSubtext = isManual
+        ? `Sonando ${analysis.chromaticOctave}${analysis.chromaticNote} (${analysis.chromaticSolfege}) • Subí hacia ${analysis.targetString!.id}`
+        : `Sonando ${noteTag} (${analysis.solfege}) • Ajustá hasta 0 cents`;
     } else {
       guidanceText =
         absCents <= CLOSE_TUNE_THRESHOLD_CENTS
           ? '↓ AFLOJAR UN POCO'
-          : '↓ AFLOJAR CUERDA (Alta)';
-      guidanceSubtext = `Sonando ${analysis.chromaticNote}${analysis.chromaticOctave} (${analysis.chromaticSolfege}) • Bajá hacia ${analysis.targetString.id}`;
+          : '↓ AFLOJAR / BAJAR (Alta)';
+      guidanceSubtext = isManual
+        ? `Sonando ${analysis.chromaticOctave}${analysis.chromaticNote} (${analysis.chromaticSolfege}) • Bajá hacia ${analysis.targetString!.id}`
+        : `Sonando ${noteTag} (${analysis.solfege}) • Ajustá hasta 0 cents`;
     }
   }
 
@@ -264,18 +281,22 @@ export const TunerGauge: React.FC<TunerGaugeProps> = ({
               style={[
                 styles.stringIdBadge,
                 {
-                  backgroundColor: activeString ? `${accentColor}25` : '#1E293B',
-                  borderColor: activeString ? accentColor : '#334155',
+                  backgroundColor: displayNote ? `${accentColor}25` : '#1E293B',
+                  borderColor: displayNote ? accentColor : '#334155',
                 },
               ]}
             >
               <Text
                 style={[
                   styles.stringIdText,
-                  { color: activeString ? accentColor : '#94A3B8' },
+                  { color: displayNote ? accentColor : '#94A3B8' },
                 ]}
               >
-                {activeString ? `CUERDA ${activeString.id}` : 'SIN SEÑAL'}
+                {lockedString
+                  ? `MANUAL • CUERDA ${lockedString.id}`
+                  : analysis
+                    ? `CROMÁTICO • ${analysis.octave}${analysis.note}${activeString ? ` (${activeString.id})` : ''}`
+                    : 'CROMÁTICO • SIN SEÑAL'}
               </Text>
             </View>
             {!isSignalActive && hasReading && (
@@ -290,14 +311,12 @@ export const TunerGauge: React.FC<TunerGaugeProps> = ({
                 { color: hasReading ? '#F8FAFC' : '#64748B' },
               ]}
             >
-              {activeString ? activeString.note : '—'}
+              {displayNote ?? '—'}
             </Text>
-            {activeString && (
-              <Text style={styles.bigNoteOctave}>{activeString.octave}</Text>
+            {displayOctave !== null && (
+              <Text style={styles.bigNoteOctave}>{displayOctave}</Text>
             )}
-            <Text style={styles.solfegeLabel}>
-              {activeString ? activeString.solfege : ''}
-            </Text>
+            <Text style={styles.solfegeLabel}>{displaySolfege}</Text>
           </View>
 
           <View style={styles.metricsRow}>
@@ -318,7 +337,7 @@ export const TunerGauge: React.FC<TunerGaugeProps> = ({
             <View style={styles.metricItem}>
               <Text style={styles.metricLabel}>OBJETIVO</Text>
               <Text style={styles.metricValue}>
-                {activeString ? `${activeString.frequency.toFixed(1)} Hz` : '— Hz'}
+                {displayTargetHz !== null ? `${displayTargetHz.toFixed(1)} Hz` : '— Hz'}
               </Text>
             </View>
           </View>

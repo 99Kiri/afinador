@@ -57,25 +57,35 @@ function runTests(): void {
     'Expected null for background silence below RMS threshold'
   );
 
-  // 3. Automatic mode picks closest string and classifies flat / sharp / in-tune
-  const flatFreq = 82.4069 * Math.pow(2, -20 / 1200);
-  const flatAnalysis = analyzeGuitarTuning({
-    frequency: flatFreq,
+  // 3. Automatic (Chromatic) mode identifies exact chromatic notes like 3C, 3G#, 2A, 3B
+  const c3Freq = 130.8128; // 3C exact
+  const c3Analysis = analyzeGuitarTuning({
+    frequency: c3Freq,
+    confidence: 0.97,
+    rms: 0.08,
+  });
+  assert(c3Analysis.mode === 'chromatic', 'Expected chromatic mode by default');
+  assert(c3Analysis.note === 'C' && c3Analysis.octave === 3, 'Expected 3C');
+  assert(c3Analysis.status === 'in-tune', 'Expected 3C in-tune in chromatic mode');
+  assert(c3Analysis.targetString === null, '3C is not a standard open string');
+
+  const gSharp3FlatFreq = 207.6523 * Math.pow(2, -18 / 1200); // 3G# -18 cents
+  const gSharpAnalysis = analyzeGuitarTuning({
+    frequency: gSharp3FlatFreq,
     confidence: 0.96,
     rms: 0.08,
   });
-  assert(flatAnalysis.targetString.id === '6E', 'Expected 6E in auto mode');
-  assert(flatAnalysis.status === 'flat', 'Expected flat status at -20 cents');
-  assert(Math.abs(flatAnalysis.cents - -20) < 0.1, 'Expected -20 cents');
+  assert(gSharpAnalysis.note === 'G#' && gSharpAnalysis.octave === 3, 'Expected 3G#');
+  assert(gSharpAnalysis.status === 'flat', 'Expected flat status at -18 cents');
 
-  const inTuneFreq = 110.0 * Math.pow(2, 2 / 1200);
-  const inTuneAnalysis = analyzeGuitarTuning({
-    frequency: inTuneFreq,
+  const inTune5AFreq = 110.0 * Math.pow(2, 2 / 1200);
+  const inTune5A = analyzeGuitarTuning({
+    frequency: inTune5AFreq,
     confidence: 0.98,
     rms: 0.09,
   });
-  assert(inTuneAnalysis.targetString.id === '5A', 'Expected 5A in auto mode');
-  assert(inTuneAnalysis.status === 'in-tune', 'Expected in-tune status at +2 cents');
+  assert(inTune5A.targetString?.id === '5A', 'Expected 5A hint when near A2');
+  assert(inTune5A.status === 'in-tune', 'Expected in-tune status at +2 cents');
 
   // 4. Manual mode keeps locked string even when frequency is closer to another string
   const string6E = STANDARD_GUITAR_STRINGS[0];
@@ -83,8 +93,9 @@ function runTests(): void {
     { frequency: 105, confidence: 0.95, rms: 0.08 },
     string6E
   );
+  assert(manualAnalysis.mode === 'manual', 'Expected manual mode');
   assert(
-    manualAnalysis.targetString.id === '6E',
+    manualAnalysis.targetString?.id === '6E',
     'Expected manual mode to stay locked on 6E'
   );
   assert(manualAnalysis.status === 'sharp', 'Expected sharp status when 6E is at 105 Hz');
